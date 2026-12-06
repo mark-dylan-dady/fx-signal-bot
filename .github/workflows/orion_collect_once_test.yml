@@ -1,0 +1,40 @@
+name: ORION One-Time Price Collection Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_run:
+        description: "Run one Yahoo-to-Neon price collection on this branch"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orion-one-time-collection-test
+  cancel-in-progress: false
+
+jobs:
+  collect-once:
+    if: inputs.confirm_run == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Collect 5-minute FX prices once
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m fx_research.collect_prices

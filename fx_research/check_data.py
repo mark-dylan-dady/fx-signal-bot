@@ -228,6 +228,25 @@ def print_report(results, gap_records, saved_count=None):
     print(f"検査対象: {', '.join(SYMBOLS)}")
     print(f"欠損履歴候補: {len(gap_records)}件")
 
+    if gap_records:
+        print("\\n--- GAP DETAILS ---")
+        for index, gap in enumerate(gap_records, start=1):
+            (
+                symbol,
+                previous,
+                next_timestamp,
+                duration_minutes,
+                missing_bars,
+                classification,
+            ) = gap
+            print(
+                f"{index:02d}. {symbol} | "
+                f"{classification} | "
+                f"{previous.isoformat()} -> {next_timestamp.isoformat()} | "
+                f"間隔: {(next_timestamp - previous).total_seconds() / 60:.1f}分 | "
+                f"市場時間内の欠損候補: {missing_bars}本"
+            )
+
     for symbol in SYMBOLS:
         result = results[symbol]
         print(f"\n--- {symbol} ---")

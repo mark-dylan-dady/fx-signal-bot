@@ -229,7 +229,7 @@ def print_report(results, gap_records, saved_count=None):
     print(f"欠損履歴候補: {len(gap_records)}件")
 
     if gap_records:
-        print("\\n--- GAP DETAILS ---")
+        print("\n--- GAP DETAILS ---")
         for index, gap in enumerate(gap_records, start=1):
             (
                 symbol,

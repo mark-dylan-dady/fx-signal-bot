@@ -149,7 +149,7 @@ def report(days, min_samples):
     print("\nDATA COVERAGE")
     for symbol in SYMBOLS:
         print(
-            f"{symbol:8s} | bars={len(bars_by_symbol[symbol]):6d} "
+            f"{symbol:8s} | valid OHLC bars={len(bars_by_symbol[symbol]):6d} "
             f"| valid returns={len(returns_by_symbol[symbol]):6d} "
             f"| rejected OHLC={rejected[symbol]:4d}"
         )

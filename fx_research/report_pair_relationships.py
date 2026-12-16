@@ -13,8 +13,6 @@ import math
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 
-import psycopg
-
 from fx_research.db import get_connection
 
 

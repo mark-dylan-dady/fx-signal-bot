@@ -116,17 +116,34 @@ def build_returns(rows):
 
         returns_by_symbol[symbol] = returns
 
-    return returns_by_symbol, rejected_by_symbol, bars_by_symbol
+    # Exclude timestamps where all five pairs have a valid, exactly zero
+    # close-to-close return. These synchronized flat intervals can reflect
+    # market-wide inactivity (for example, a closure) and can inflate
+    # correlations without representing useful price discovery.
+    common_all_pair_times = set.intersection(
+        *(set(returns_by_symbol[symbol]) for symbol in SYMBOLS)
+    )
+    inactive_times = {
+        timestamp
+        for timestamp in common_all_pair_times
+        if all(returns_by_symbol[symbol][timestamp] == 0.0 for symbol in SYMBOLS)
+    }
+    for symbol in SYMBOLS:
+        for timestamp in inactive_times:
+            returns_by_symbol[symbol].pop(timestamp, None)
+
+    return returns_by_symbol, rejected_by_symbol, bars_by_symbol, len(inactive_times)
 
 
 def report(days, min_samples):
     rows = load_bars(days)
-    returns_by_symbol, rejected, bars_by_symbol = build_returns(rows)
+    returns_by_symbol, rejected, bars_by_symbol, excluded_inactive = build_returns(rows)
 
     print("=" * 78)
     print("PROJECT ORION: FIVE-PAIR SYNCHRONIZED RETURN CORRELATION")
     print(f"Window: last {days} days | Bar interval: 5 minutes")
     print("Database mode: READ ONLY")
+    print(f"Synchronized all-five zero-return intervals excluded: {excluded_inactive:,}")
     print("=" * 78)
 
     print("\nDATA COVERAGE")
@@ -178,7 +195,9 @@ def report(days, min_samples):
     print("\nNOTES")
     print("- Only timestamps shared by both pairs are compared.")
     print("- Returns are calculated only across exact consecutive 5-minute bars.")
-    print("- Invalid OHLC rows are excluded; flat candles are retained.")
+    print("- Invalid OHLC rows are excluded; flat candles are retained individually.")
+    print("- Intervals with valid zero returns in all five pairs are excluded.")
+    print("- This filter marks synchronized inactivity; it does not prove a market closure.")
     print("- Correlation is descriptive, not proof of causation or predictability.")
     print("- Pairwise sample counts can differ; interpret small samples cautiously.")
     print("=" * 78)

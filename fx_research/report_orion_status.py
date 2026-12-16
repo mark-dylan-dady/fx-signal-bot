@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -6,7 +5,7 @@ from fx_research.db import get_connection
 
 
 JST = ZoneInfo("Asia/Tokyo")
-SYMBOLS = ["AUD/JPY", "EUR/JPY"]
+SYMBOLS = ["AUD/JPY", "EUR/JPY", "EUR/USD", "USD/JPY", "AUD/USD"]
 HORIZONS = [5, 15, 60]
 
 
@@ -27,8 +26,6 @@ def report_orion_status():
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-
-            # Price data status
             cur.execute("""
                 SELECT
                     symbol,
@@ -41,7 +38,6 @@ def report_orion_status():
                 GROUP BY symbol
                 ORDER BY symbol
             """, (since,))
-
             price_rows = cur.fetchall()
 
             print("\n" + "-" * 78)
@@ -49,15 +45,12 @@ def report_orion_status():
             print("-" * 78)
 
             price_status = {}
-
             for symbol, total, latest, recent in price_rows:
                 price_status[symbol] = latest
-
                 latest_text = (
                     to_jst(latest).strftime("%Y-%m-%d %H:%M:%S JST")
                     if latest else "NO DATA"
                 )
-
                 print(f"\n{symbol}")
                 print(f"  Total bars       : {total:,}")
                 print(f"  Latest bar       : {latest_text}")
@@ -67,7 +60,6 @@ def report_orion_status():
                 if symbol not in price_status:
                     print(f"\n{symbol}: NO DATA")
 
-            # Alert status
             cur.execute("""
                 SELECT
                     symbol,
@@ -79,25 +71,22 @@ def report_orion_status():
                 GROUP BY symbol
                 ORDER BY symbol
             """, (since,))
-
             alert_rows = cur.fetchall()
 
             print("\n" + "-" * 78)
             print("2. MARKET ALERT STATUS")
             print("-" * 78)
-
             for symbol, total, recent in alert_rows:
                 print(
-                    f"{symbol:10s} | "
-                    f"Total: {total:5d} | "
+                    f"{symbol:10s} | Total: {total:5d} | "
                     f"Last 24h: {recent:4d}"
                 )
 
+            alert_symbols = {row[0] for row in alert_rows}
             for symbol in SYMBOLS:
-                if symbol not in {row[0] for row in alert_rows}:
+                if symbol not in alert_symbols:
                     print(f"{symbol:10s} | No alerts recorded")
 
-            # Evaluation status
             cur.execute("""
                 SELECT
                     e.horizon_minutes,
@@ -112,45 +101,33 @@ def report_orion_status():
                 GROUP BY e.horizon_minutes
                 ORDER BY e.horizon_minutes
             """, (since,))
-
             evaluation_rows = cur.fetchall()
 
             print("\n" + "-" * 78)
             print("3. ALERT EVALUATION STATUS")
             print("-" * 78)
-
             evaluation_map = {}
-
             for horizon, total, recent, pending in evaluation_rows:
                 evaluation_map[horizon] = True
                 print(
-                    f"{horizon:2d} minutes | "
-                    f"Total: {total:5d} | "
-                    f"Last 24h: {recent:4d} | "
-                    f"Pending: {pending:4d}"
+                    f"{horizon:2d} minutes | Total: {total:5d} | "
+                    f"Last 24h: {recent:4d} | Pending: {pending:4d}"
                 )
 
             for horizon in HORIZONS:
                 if horizon not in evaluation_map:
-                    print(
-                        f"{horizon:2d} minutes | "
-                        "No evaluation records"
-                    )
+                    print(f"{horizon:2d} minutes | No evaluation records")
 
-    # Basic freshness check
     print("\n" + "-" * 78)
     print("4. BASIC DATA FRESHNESS CHECK")
     print("-" * 78)
-
     for symbol in SYMBOLS:
         latest = price_status.get(symbol)
-
         if latest is None:
             print(f"{symbol:10s} | WARNING: No price data")
             continue
 
         age_hours = (now - latest).total_seconds() / 3600
-
         if age_hours <= 1:
             status = "RECENT"
         elif age_hours <= 24:
@@ -158,11 +135,7 @@ def report_orion_status():
         else:
             status = "STALE"
 
-        print(
-            f"{symbol:10s} | "
-            f"Age: {age_hours:6.1f} hours | "
-            f"{status}"
-        )
+        print(f"{symbol:10s} | Age: {age_hours:6.1f} hours | {status}")
 
     print("\n" + "=" * 78)
     print("ORION STATUS REPORT COMPLETED")

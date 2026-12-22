@@ -6,7 +6,7 @@ from fx_research.db import get_connection
 
 
 JST = ZoneInfo("Asia/Tokyo")
-SYMBOLS = ["AUD/JPY", "EUR/JPY"]
+SYMBOLS = ["AUD/JPY", "EUR/JPY", "EUR/USD", "USD/JPY", "AUD/USD"]
 HORIZONS = [5, 15, 60]
 
 

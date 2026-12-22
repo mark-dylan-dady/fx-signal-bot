@@ -1,0 +1,55 @@
+name: ORION Five-Pair Lead-Lag Analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Analysis window in days"
+        required: true
+        default: "30"
+        type: string
+      max_lag_bars:
+        description: "Maximum lag in 5-minute bars (6 = 30 minutes)"
+        required: true
+        default: "6"
+        type: string
+      min_samples:
+        description: "Minimum matched samples per lag"
+        required: true
+        default: "100"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orion-five-pair-lead-lag
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run read-only lead-lag analysis
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python -m fx_research.report_pair_lead_lag \
+            --days "${{ inputs.days }}" \
+            --max-lag-bars "${{ inputs.max_lag_bars }}" \
+            --min-samples "${{ inputs.min_samples }}"

@@ -92,7 +92,7 @@ def report(days, max_lag_bars, min_samples):
         )
 
     all_days = sorted({day for counts in daily_counts.values() for day in counts})
-    print("\\nDAILY VALID OHLC BAR COUNTS")
+    print("\nDAILY VALID OHLC BAR COUNTS")
     print("Date       " + " ".join(f"{symbol:>8s}" for symbol in SYMBOLS))
     for day in all_days:
         values = " ".join(

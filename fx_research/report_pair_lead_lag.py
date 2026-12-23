@@ -74,6 +74,33 @@ def report(days, max_lag_bars, min_samples):
             f"| rejected OHLC={rejected[symbol]:4d}"
         )
 
+    print("\nDATE COVERAGE")
+    daily_counts = {}
+    for symbol in SYMBOLS:
+        timestamps = [timestamp for timestamp, _ in bars_by_symbol[symbol]]
+        if not timestamps:
+            print(f"{symbol:8s} | no valid timestamps")
+            continue
+        counts = {}
+        for timestamp in timestamps:
+            day = timestamp.date().isoformat()
+            counts[day] = counts.get(day, 0) + 1
+        daily_counts[symbol] = counts
+        print(
+            f"{symbol:8s} | first={min(timestamps)} | "
+            f"last={max(timestamps)} | active_days={len(counts):2d}"
+        )
+
+    all_days = sorted({day for counts in daily_counts.values() for day in counts})
+    print("\\nDAILY VALID OHLC BAR COUNTS")
+    print("Date       " + " ".join(f"{symbol:>8s}" for symbol in SYMBOLS))
+    for day in all_days:
+        values = " ".join(
+            f"{daily_counts.get(symbol, {}).get(day, 0):8d}"
+            for symbol in SYMBOLS
+        )
+        print(f"{day} {values}")
+
     print("\nBEST ABSOLUTE CORRELATION PER PAIR")
     print("Pair                    Lead direction       Lag       Samples    Pearson r")
     print("-" * 88)

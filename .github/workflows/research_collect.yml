@@ -1,8 +1,16 @@
-
 name: ORION Research Data Collection
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "実行モード"
+        required: true
+        type: choice
+        options:
+          - collect
+          - diagnostic
+        default: collect
   repository_dispatch:
     types: [tick]
 
@@ -31,16 +39,23 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Initialize database
+        if: github.event_name != 'workflow_dispatch' || inputs.mode == 'collect'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m fx_research.db
 
       - name: Collect 5-minute FX prices
+        if: github.event_name != 'workflow_dispatch' || inputs.mode == 'collect'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m fx_research.collect_prices
 
       - name: Check price data quality
+        if: github.event_name != 'workflow_dispatch' || inputs.mode == 'collect'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m fx_research.check_data
+
+      - name: Run comparison diagnostic (no database access)
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'diagnostic'
+        run: python -m fx_research.collect_prices --diagnostic

@@ -1,6 +1,7 @@
 
 import argparse
 import logging
+from datetime import datetime, timedelta
 
 import yfinance as yf
 
@@ -33,6 +34,19 @@ DIAGNOSTIC_WINDOWS = [
         "2026-10-30 23:40",
     ),
 ]
+
+
+def diagnostic_date_range():
+    """診断対象区間を含む日付範囲を取得する。endはyfinance仕様で排他的。"""
+
+    dates = [
+        datetime.strptime(value, "%Y-%m-%d %H:%M").date()
+        for window in DIAGNOSTIC_WINDOWS
+        for value in window
+    ]
+    start_date = min(dates)
+    end_date = max(dates) + timedelta(days=1)
+    return start_date.isoformat(), end_date.isoformat()
 
 
 def normalize_columns(data):
@@ -247,7 +261,7 @@ def diagnose_symbol_windows(symbol, data):
 
 def collect_comparison_diagnostic():
     """
-    5通貨ペアを診断専用に10日間取得する。
+    5通貨ペアを診断対象日付の範囲で取得する。
     この関数ではDBへの保存を一切行わない。
     """
 
@@ -255,7 +269,7 @@ def collect_comparison_diagnostic():
         "=================================================="
     )
     logging.info(
-        "5通貨ペア比較診断開始（period=10d / DB保存なし）"
+        "5通貨ペア比較診断開始（対象日付指定 / DB保存なし）"
     )
     logging.info(
         "=================================================="
@@ -272,9 +286,18 @@ def collect_comparison_diagnostic():
                 ticker,
             )
 
+            start_date, end_date = diagnostic_date_range()
+            logging.info(
+                "%s: 診断取得期間 start=%s end=%s（endは含まない）",
+                symbol,
+                start_date,
+                end_date,
+            )
+
             data = yf.download(
                 ticker,
-                period="10d",
+                start=start_date,
+                end=end_date,
                 interval="5m",
                 auto_adjust=False,
                 progress=False,

@@ -1,0 +1,142 @@
+name: ORION December 24 Dukascopy Three-Pair Download Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create download directory
+        run: mkdir -p download
+
+      - name: Download EUR/USD from Dukascopy
+        run: |
+          npx --yes dukascopy-node@latest \
+            -i eurusd \
+            -from 2026-12-24T17:00:00Z \
+            -to 2026-12-25T00:00:00Z \
+            -t m5 \
+            -f csv \
+            -p bid \
+            --retries 3 \
+            -dir download \
+            -fn eurusd-20261224-test
+
+      - name: Download USD/JPY from Dukascopy
+        run: |
+          npx --yes dukascopy-node@latest \
+            -i usdjpy \
+            -from 2026-12-24T17:00:00Z \
+            -to 2026-12-25T00:00:00Z \
+            -t m5 \
+            -f csv \
+            -p bid \
+            --retries 3 \
+            -dir download \
+            -fn usdjpy-20261224-test
+
+      - name: Download AUD/USD from Dukascopy
+        run: |
+          npx --yes dukascopy-node@latest \
+            -i audusd \
+            -from 2026-12-24T17:00:00Z \
+            -to 2026-12-25T00:00:00Z \
+            -t m5 \
+            -f csv \
+            -p bid \
+            --retries 3 \
+            -dir download \
+            -fn audusd-20261224-test
+
+      - name: Inspect downloaded CSV files (no database access)
+        run: |
+          python - <<'PY'
+          import csv
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          files = {
+              "EUR/USD": Path("download/eurusd-20261224-test.csv"),
+              "USD/JPY": Path("download/usdjpy-20261224-test.csv"),
+              "AUD/USD": Path("download/audusd-20261224-test.csv"),
+          }
+
+          print("=" * 100)
+          print("PROJECT ORION: DUKASCOPY THREE-PAIR DOWNLOAD TEST")
+          print("Window: 2026-12-24 17:00 to 2026-12-25 00:00 UTC")
+          print("Database access: NONE | Neon: NOT CONNECTED")
+          print("=" * 100)
+
+          for symbol, path in files.items():
+              print(f"\\n{symbol} | file={path}")
+              if not path.exists():
+                  print("  RESULT: CSV FILE NOT CREATED")
+                  continue
+
+              valid = []
+              invalid = 0
+              flat = 0
+              with path.open("r", encoding="utf-8-sig", newline="") as f:
+                  reader = csv.DictReader(f)
+                  required = {"timestamp", "open", "high", "low", "close"}
+                  if not required.issubset(set(reader.fieldnames or [])):
+                      print(f"  RESULT: UNEXPECTED CSV COLUMNS: {reader.fieldnames}")
+                      continue
+
+                  for row in reader:
+                      try:
+                          ts = datetime.fromtimestamp(
+                              int(row["timestamp"]) / 1000, tz=timezone.utc
+                          )
+                          o, h, low, c = (
+                              float(row[k]) for k in ("open", "high", "low", "close")
+                          )
+                          if not all(v > 0 for v in (o, h, low, c)):
+                              raise ValueError("non-positive price")
+                          if h < max(o, low, c) or low > min(o, h, c):
+                              raise ValueError("invalid OHLC")
+                          valid.append((ts, o, h, low, c))
+                          if o == h == low == c:
+                              flat += 1
+                      except (ValueError, TypeError, OverflowError, KeyError):
+                          invalid += 1
+
+              valid.sort(key=lambda x: x[0])
+              print(f"  CSV rows valid : {len(valid)}")
+              print(f"  Invalid rows   : {invalid}")
+              print(f"  Fully flat OHLC: {flat}")
+              if valid:
+                  print(f"  First UTC      : {valid[0][0]:%Y-%m-%d %H:%M}")
+                  print(f"  Last UTC       : {valid[-1][0]:%Y-%m-%d %H:%M}")
+                  print("  Detail 21:45-22:30 UTC:")
+                  selected = [r for r in valid
+                              if datetime(2026, 12, 24, 21, 45, tzinfo=timezone.utc)
+                              <= r[0] <= datetime(2026, 12, 24, 22, 30, tzinfo=timezone.utc)]
+                  if not selected:
+                      print("    no rows in focus window")
+                  for ts, o, h, low, c in selected:
+                      print(f"    {ts:%H:%M} O={o:.6f} H={h:.6f} "
+                            f"L={low:.6f} C={c:.6f}")
+
+          print("\\nNo records were inserted, updated, or deleted.")
+          print("=" * 100)
+          PY

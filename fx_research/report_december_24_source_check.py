@@ -128,7 +128,7 @@ def report():
                   f"{pct(d):>17s} {diff_text:>13s}")
 
     print("\n4) INTERPRETATION")
-    print("- No overlapping Dukascopy data means this event cannot be source-verified yet.")
+    print("- Exact timestamp overlap exists; compare the printed returns to assess source agreement.")
     print("- Agreement supports, but does not prove, that the move was market-wide.")
     print("- Disagreement flags a source/data issue for further inspection.")
     print("- This report does not update or delete any database records.")

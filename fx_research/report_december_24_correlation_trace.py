@@ -98,17 +98,19 @@ def report():
     print("\n1) FOCUS PAIR: HOURLY TRACE (12 expected observations/hour)")
     print("HOUR_UTC  N24   R24   N_BASE  R_BASE  DELTA")
     first, second = FOCUS
-    baseline_days = {"2026-12-22", "2026-12-23"}
     for hour in range(24):
         lo = datetime(2026, 12, 24, hour, 0, tzinfo=timezone.utc)
         hi = lo + timedelta(hours=1)
         xs, ys, n = shared_values(returns, first, second, lo, hi)
         r24 = pearson(xs, ys) if n >= 2 else None
-        bxs, bys, bn = shared_values(
-            returns, first, second,
-            datetime(2026, 12, 22, hour, 0, tzinfo=timezone.utc),
-            datetime(2026, 12, 22, hour, 0, tzinfo=timezone.utc) + timedelta(hours=1),
-            baseline_days)
+        bxs, bys = [], []
+        for baseline_day in (22, 23):
+            blo = datetime(2026, 12, baseline_day, hour, 0, tzinfo=timezone.utc)
+            bhi = blo + timedelta(hours=1)
+            bx, by, _ = shared_values(returns, first, second, blo, bhi)
+            bxs.extend(bx)
+            bys.extend(by)
+        bn = len(bxs)
         rb = pearson(bxs, bys) if bn >= 30 else None
         delta = r24 - rb if r24 is not None and rb is not None else None
         print(f"{hour:02d}:00    {n:3d}  {fmt(r24):>7s} {bn:7d} {fmt(rb):>7s} {fmt(delta):>7s}")
